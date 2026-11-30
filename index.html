@@ -602,40 +602,53 @@
     color: #94a3b8;
   }
 
-  .turn-subpanel {
-        margin-top: 12px;
-        padding: 12px 14px;
-        background: #f8fafc;
-        border: 1px solid #e2e8f0;
-        border-radius: 12px;
-        display: flex;
-        flex-direction: column;
-        gap: 8px;
-    }
+.turn-subpanel {
+  margin-top: 12px;
+  padding: 12px 14px;
+  background: #f8fafc;
+  border: 1px solid #e2e8f0;
+  border-radius: 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  min-width: 0;
+  max-width: 100%;
+}
 
-    .turn-row {
-        display: flex;
-        justify-content: space-between;
-        align-items: center;
-        font-size: 12px;
-        gap: 10px;
-    }
+.turn-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px 10px;
+  font-size: 12px;
+  min-width: 0;
+}
 
-    .turn-label {
-        color: #64748b;
-        font-weight: bold;
-    }
+.turn-label {
+  color: #64748b;
+  font-weight: bold;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
 
-    .turn-value {
-        color: #0f172a;
-        font-weight: bold;
-    }
+.turn-value {
+  color: #0f172a;
+  font-weight: bold;
+  min-width: 0;
+  text-align: right;
+  overflow-wrap: anywhere;
+}
 
-  @media (max-width: 650px) {
-    body { padding: 12px; }
-    .main-grid { grid-template-columns: 1fr; }
-    .header h1 { font-size: 21px; }
-    .gauge { width: 135px; }
+@media (max-width: 650px) {
+  .turn-row {
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 2px;
+  }
+
+  .turn-value {
+    text-align: left;
   }
 </style>
 </head>
