@@ -1069,6 +1069,8 @@ let lastFinishedProfile = "";
 let cachedProfiles = [];
 let lastSelectedProfile = "";
 let toastTimer = null;
+let statusTimeoutId = null;
+let profilesTimeoutId = null;
 
 function loadSavedSettings() {
   try {
@@ -1591,6 +1593,9 @@ function handleBrokerConnect(event) {
       document.getElementById("loginScreen").style.display = "none";
       document.getElementById("dashboardRoot").style.display = "block";
     }
+    
+    clearTimeout(statusTimeoutId);
+    clearTimeout(profilesTimeoutId);
 
     mqttClient.subscribe([
       `${activePrefix}/dashboard/etat`,
@@ -1598,9 +1603,15 @@ function handleBrokerConnect(event) {
       `${activePrefix}/mesures/temperature`,
       `${activePrefix}/mesures/humidite`,
       `${activePrefix}/alarmes/niveau`
-    ]);
-    publishCommand({ action: "STATUS" });
-    publishCommand({ action: "GET_PROFILES" });
+    ], () => {
+      statusTimeoutId = setTimeout(() => {
+        publishCommand({ action: "STATUS" });
+      }, 300);
+
+      profilesTimeoutId = setTimeout(() => {
+        publishCommand({ action: "GET_PROFILES" });
+      }, 1200);
+    });
   });
 
   mqttClient.on("message", (topic, message) => {
@@ -1663,6 +1674,9 @@ function handleBrokerConnect(event) {
     const connText = document.getElementById("connectionText");
     if (connEl) connEl.className = "connection offline";
     if (connText) connText.innerText = "Déconnecté";
+    clearTimeout(statusTimeoutId);
+    clearTimeout(profilesTimeoutId);
+    
   });
 
   mqttClient.on("error", () => {
@@ -1685,6 +1699,8 @@ function handleBrokerConnect(event) {
 
 function logoutPortal() {
   if (mqttClient) {
+    clearTimeout(statusTimeoutId);
+    clearTimeout(profilesTimeoutId);
     mqttClient.end(true);
     mqttClient = null;
   }
