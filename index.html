@@ -1001,7 +1001,7 @@
 
         <div class="turn-subpanel">
                 <div class="turn-row">
-                    <span class="turn-label">Intervalle retournement (incubation)</span>
+                    <span class="turn-label">Intervalle retournement</span>
                     <span class="turn-value" id="intervalleIncubationVal">0 min</span>
                 </div>
                 <div class="turn-row">
@@ -1052,6 +1052,8 @@ let mqttClient = null;
 let isBroodRunning = false;
 let wasBroodActive = false;
 let lastFinishedProfile = "";
+let cachedProfiles = [];
+let lastSelectedProfile = "";
 let toastTimer = null;
 
 function loadSavedSettings() {
@@ -1143,16 +1145,20 @@ function populateProfilesSelect(profilesList, selectedName) {
   const select = document.getElementById("profileSelect");
   if (!select || !Array.isArray(profilesList) || profilesList.length === 0) return;
 
+  cachedProfiles = profilesList;
+  const targetSelection = selectedName || lastSelectedProfile || select.value;
+
   select.innerHTML = "";
   profilesList.forEach(p => {
+    if (!p || !p.name) return;
     const opt = document.createElement("option");
     opt.value = p.name;
     opt.innerText = `${p.name} (${p.days || 21}j)`;
     select.appendChild(opt);
   });
 
-  if (selectedName) {
-    select.value = selectedName;
+  if (targetSelection && [...select.options].some(o => o.value === targetSelection)) {
+    select.value = targetSelection;
   }
 }
 
@@ -1186,8 +1192,12 @@ function applyDashboardData(data) {
   if (connEl) connEl.className = "connection online";
   if (connText) connText.innerText = "Connecté";
 
-  if (Array.isArray(data.profiles)) {
-    populateProfilesSelect(data.profiles, data.profil_selectionne || data.profil_nom);
+  lastSelectedProfile = data.profil_nom || data.profil_selectionne || lastSelectedProfile;
+  if (cachedProfiles.length > 0 && lastSelectedProfile) {
+    const select = document.getElementById("profileSelect");
+    if (select && [...select.options].some(o => o.value === lastSelectedProfile)) {
+      select.value = lastSelectedProfile;
+    }
   }
 
   const broodInactive = document.getElementById("broodInactive");
@@ -1296,8 +1306,9 @@ function applyDashboardData(data) {
 
     updateButtonStates(false);
     const select = document.getElementById("profileSelect");
-    if (select && !select.disabled && data.profil_selectionne && select.value !== data.profil_selectionne) {
-      select.value = data.profil_selectionne;
+    const targetProf = lastSelectedProfile || data.profil_selectionne || "";
+    if (select && !select.disabled && targetProf && [...select.options].some(o => o.value === targetProf) && select.value !== targetProf) {
+      select.value = targetProf;
     }
   }
 
@@ -1569,11 +1580,13 @@ function handleBrokerConnect(event) {
 
     mqttClient.subscribe([
       `${activePrefix}/dashboard/etat`,
+      `${activePrefix}/profils/liste`,
       `${activePrefix}/mesures/temperature`,
       `${activePrefix}/mesures/humidite`,
       `${activePrefix}/alarmes/niveau`
     ]);
     publishCommand({ action: "STATUS" });
+    publishCommand({ action: "GET_PROFILES" });
   });
 
   mqttClient.on("message", (topic, message) => {
@@ -1585,7 +1598,19 @@ function handleBrokerConnect(event) {
       } catch (e) {
         console.error("JSON MQTT invalide :", e);
       }
-    } else if (topic === `${activePrefix}/mesures/temperature`) {
+     
+    } 
+    else if (topic === `${activePrefix}/profils/liste`) {
+      try {
+        const data = JSON.parse(rawStr);
+        if (Array.isArray(data.profiles)) {
+          populateProfilesSelect(data.profiles, lastSelectedProfile);
+        }
+      } catch (e) {
+        console.error("JSON MQTT profils invalide :", e);
+      }
+    }    
+    else if (topic === `${activePrefix}/mesures/temperature`) {
       const val = parseFloat(rawStr);
       if (Number.isFinite(val)) {
         const tempEl = document.getElementById("temp");
@@ -1657,11 +1682,19 @@ function logoutPortal() {
   isBroodRunning  = false;
   wasBroodActive  = false;
   lastFinishedProfile = "";
+  cachedProfiles = [];
+  lastSelectedProfile = "";
 
   document.getElementById("loginError").innerText = "";
   document.getElementById("headerPrefixBadge").innerText = "";
   document.getElementById("dashboardRoot").style.display = "none";
   document.getElementById("loginScreen").style.display = "flex";
+
+  const select = document.getElementById("profileSelect");
+  if (select) {
+    select.innerHTML = `<option value="">En attente des profils MQTT...</option>`;
+    select.disabled = false;
+  }
   const extElement = document.getElementById("extractionAir");
   if (extElement) {
     extElement.className = "state unavailable";
