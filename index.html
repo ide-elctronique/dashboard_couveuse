@@ -558,6 +558,7 @@
     background: #f8fafc;
     border: 1px solid #e2e8f0;
     border-radius: 12px;
+    min-width: 0;
   }
 
   .info-title {
@@ -641,6 +642,24 @@
 }
 
 @media (max-width: 650px) {
+  body {
+    padding: 12px;
+  }
+
+  .main-grid,
+  .gauges,
+  .info-grid {
+    grid-template-columns: 1fr;
+  }
+
+  .header h1 {
+    font-size: 21px;
+  }
+
+  .gauge {
+    width: 135px;
+  }
+
   .turn-row {
     flex-direction: column;
     align-items: flex-start;
@@ -980,7 +999,7 @@
       </div>
     </section>
 
-    <!-- MAINTENANCE -->
+<!-- MAINTENANCE -->
     <section class="panel">
       <div class="panel-title">
         <span class="panel-icon">
@@ -1013,17 +1032,6 @@
           <div class="info-value" id="retournement">OFF</div>
         </div>
 
-        <div class="turn-subpanel">
-                <div class="turn-row">
-                    <span class="turn-label">Intervalle retournement</span>
-                    <span class="turn-value" id="intervalleIncubationVal">0 min</span>
-                </div>
-                <div class="turn-row">
-                    <span class="turn-label">Prochain retournement</span>
-                    <span class="turn-value" id="prochainRetournementVal">Retournement dans 0 min</span>
-                </div>
-        </div>
-
         <div class="info-card">
           <div class="info-icon-wrapper">
             <div class="info-icon inactive" id="lumiereIcon">
@@ -1037,6 +1045,17 @@
           </div>
           <div class="info-title">ÉCLAIRAGE</div>
           <div class="info-value" id="lumiere">OFF</div>
+        </div>
+      </div>
+
+      <div class="turn-subpanel">
+        <div class="turn-row">
+          <span class="turn-label">Intervalle retournement</span>
+          <span class="turn-value" id="intervalleIncubationVal">0 min</span>
+        </div>
+        <div class="turn-row">
+          <span class="turn-label">Prochain retournement</span>
+          <span class="turn-value" id="prochainRetournementVal">Retournement dans 0 min</span>
         </div>
       </div>
     </section>
