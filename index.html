@@ -1403,25 +1403,17 @@ function applyDashboardData(data) {
   }
 
   const extElement = document.getElementById("extractionAir");
-  let extActif = false;
   if (extElement) {
-    const extDispo = (data.extract_air_disponible !== undefined)
-      ? Boolean(data.extract_air_disponible)
-      : Boolean(data.extraction_air_disponible);
-    extActif = extDispo && ((data.extracteur_air !== undefined) 
-    ? Boolean(data.extracteur_air) : Boolean(data.extraction_air));
-      
-    if (extDispo) {
-      setState("extractionAir", extActif, "EN MARCHE", "ARRÊT");
+    if (data.extracteur_air_disponible)  {
+        setState("extractionAir", Boolean(data.extracteur_air), "EN MARCHE", "ARRÊT");
     } else {
       extElement.className = "state unavailable";
       extElement.innerText = "NON DISPONIBLE";
     }
   }
 
-  const ventGeneraleActive = Boolean(data.ventilateur) || extActif;
+  const ventGeneraleActive = Boolean(data.ventilateur);
   setState("ventilateur", ventGeneraleActive, "EN MARCHE", "ARRÊT");
-
   
   const brumiActif = data.brumisateur_actif !== undefined ? Boolean(data.brumisateur_actif) : Boolean(data.brumisateur);
   setState("brumisateur", brumiActif, "EN MARCHE", "ARRÊT");
@@ -1443,9 +1435,9 @@ function applyDashboardData(data) {
     retournementLed.className = "status-led off";
   }
 
-  const phaseStr = String(data.phase_actuelle || "").toLowerCase();
-        const isHatchingPhase = Boolean(data.couvee_en_cours) &&
-            (phaseStr.includes("closion") || Number(data.jour_total) > Number(data.incubation_duree || 999));
+  const phaseLower = String(data.phase_actuelle || "").toLowerCase();
+  const isHatchingPhase = Boolean(data.couvee_en_cours) &&
+      (phaseLower.includes("closion") || Number(data.jour_total) > Number(data.incubation_duree || 999));
 
         const rawInterval = (data.intervalle_retournement_incubation !== undefined)
             ? Number(data.intervalle_retournement_incubation)
