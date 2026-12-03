@@ -1347,45 +1347,52 @@ function applyDashboardData(data) {
     }
   }
 
-  const isStandby = !data.couvee_en_cours;
-  const tempBox = document.getElementById("temp")?.closest(".gauge-box");
-  const humBox  = document.getElementById("hum")?.closest(".gauge-box");
-  if (tempBox) tempBox.classList.toggle("standby", isStandby);
-  if (humBox)  humBox.classList.toggle("standby", isStandby);
+const isStandby = !data.couvee_en_cours;
 
-  const temperature = Number(data.temperature);
-  const consigneTemp = Number(data.consigne_temp);
-  if (Number.isFinite(temperature)) {
+const tempBox = document.getElementById("temp")?.closest(".gauge-box");
+const humBox  = document.getElementById("hum")?.closest(".gauge-box");
+if (tempBox) tempBox.classList.toggle("standby", isStandby);
+if (humBox)  humBox.classList.toggle("standby", isStandby);
+
+// Température
+const temperature = Number(data.temperature);
+const consigneTemp = Number(data.consigne_temp);
+if (Number.isFinite(temperature)) {
     document.getElementById("temp").innerText = temperature.toFixed(1);
-    if (Number.isFinite(consigneTemp)) {
-      document.getElementById("tempSetpoint").innerText = consigneTemp.toFixed(1) + " °C";
-    }
+    document.getElementById("tempSetpoint").innerText =
+        (Number.isFinite(consigneTemp) ? consigneTemp.toFixed(1) : "--") + " °C";
+
     let tempColor = "#0d9488";
     if (isStandby) {
-      tempColor = "#94a3b8";
-    } else {
-      if (data.alerte_temp === 1) tempColor = "#f97316";
-      if (data.alerte_temp === 2) tempColor = "#dc2626";
+        tempColor = "#94a3b8";
+    } else if (data.alerte_temp === 2) {
+        tempColor = "#dc2626";
+    } else if (data.alerte_temp === 1) {
+        tempColor = "#f97316";
     }
-    updateGauge("tempArc", temperature, 20, 45, tempColor);
-  }
 
-  const humidite = Number(data.humidite);
-  const consigneHum = Number(data.consigne_hum);
-  if (Number.isFinite(humidite)) {
+    updateGauge("tempArc", temperature, 20, 45, tempColor);
+}
+
+// Humidité
+const humidite = Number(data.humidite);
+const consigneHum = Number(data.consigne_hum);
+if (Number.isFinite(humidite)) {
     document.getElementById("hum").innerText = humidite.toFixed(0);
-    if (Number.isFinite(consigneHum)) {
-      document.getElementById("humSetpoint").innerText = consigneHum.toFixed(0) + " %";
-    }
+    document.getElementById("humSetpoint").innerText =
+        (Number.isFinite(consigneHum) ? consigneHum.toFixed(0) : "--") + " %";
+
     let humColor = "#0284c7";
     if (isStandby) {
-      humColor = "#94a3b8";
-    } else {
-      if (data.alerte_hum === 1) humColor = "#f97316";
-      if (data.alerte_hum === 2) humColor = "#dc2626";
+        humColor = "#94a3b8";
+    } else if (data.alerte_hum === 2) {
+        humColor = "#dc2626";
+    } else if (data.alerte_hum === 1) {
+        humColor = "#f97316";
     }
+
     updateGauge("humArc", humidite, 0, 100, humColor);
-  }
+}
 
   setState("res1", Boolean(data.resistance_1), "EN MARCHE", "ARRÊT");
   setState("res2", Boolean(data.resistance_2), "EN MARCHE", "ARRÊT");
