@@ -1090,6 +1090,7 @@ let lastSelectedProfile = "";
 let toastTimer = null;
 let statusTimeoutId = null;
 let profilesTimeoutId = null;
+let lastDashboardSnapshot = {};
 
 function loadSavedSettings() {
   try {
@@ -1197,28 +1198,132 @@ function populateProfilesSelect(profilesList, selectedName) {
   }
 }
 
-function updateAlertBanner(alertLevel, couveeActive) {
+
+function buildAlertBannerContent(data, couveeActive) {
+  if (!couveeActive) {
+    return {
+      mode: "standby",
+      icon: "✓",
+      text: "SYSTÈME EN VEILLE (HORS COUVÉE)",
+      color: ""
+    };
+  }
+
+  const d = (data && typeof data === "object") ? data : {};
+  const tLevel = Number(d.alerte_temp) || 0;
+  const hLevel = Number(d.alerte_hum) || 0;
+  const aLevel = Number(d.alerte_air) || 0;
+  const maxLevel = Math.max(Number(d.global_alerte) || 0, tLevel, hLevel, aLevel);
+
+  if (maxLevel <= 0) {
+    return {
+      mode: "normal",
+      icon: "✓",
+      text: "FONCTIONNEMENT NORMAL",
+      color: "#166534"
+    };
+  }
+
+  const temp = Number(d.temperature);
+  const targetTemp = Number(d.consigne_temp);
+  const hum = Number(d.humidite);
+  const targetHum = Number(d.consigne_hum);
+  const causes = [];
+
+  if (tLevel > 0) {
+    const prefix = (tLevel === 2) ? "ALARME" : "Alerte";
+    const hasTemp = Number.isFinite(temp) && Number.isFinite(targetTemp);
+    if (hasTemp && temp < targetTemp) {
+      causes.push(`${prefix} température trop basse`);
+    } else if (hasTemp && temp > targetTemp) {
+      causes.push(`${prefix} température trop haute`);
+    } else {
+      causes.push(`${prefix} température hors plage`);
+    }
+  }
+
+  if (hLevel > 0) {
+    const prefix = (hLevel === 2) ? "ALARME" : "Alerte";
+    const hasHum = Number.isFinite(hum) && Number.isFinite(targetHum);
+    if (hasHum && hum < targetHum) {
+      causes.push(`${prefix} humidité trop basse`);
+    } else if (hasHum && hum > targetHum) {
+      causes.push(`${prefix} humidité trop haute`);
+    } else {
+      causes.push(`${prefix} humidité hors plage`);
+    }
+  }
+
+  if (aLevel > 0) {
+    const prefix = (aLevel === 2) ? "ALARME" : "Alerte";
+    causes.push(`${prefix} qualité d'air`);
+  }
+
+  if (maxLevel === 2) {
+    return {
+      mode: "danger",
+      icon: "⚠",
+      text: causes.length ? `ALARME : ${causes.join(" & ")}` : "ALARME",
+      color: "#b91c1c"
+    };
+  }
+
+  return {
+    mode: "warning",
+    icon: "⚠",
+    text: causes.length ? `Alerte : ${causes.join(" & ")}` : "Alerte",
+    color: "#c2410c"
+  };
+}
+
+function updateAlertBanner(alertOrData, couveeActive) {
   const banner = document.getElementById("alertBanner");
   const alertIcon = document.getElementById("alertIcon");
   const alertText = document.getElementById("alertText");
   if (!banner) return;
 
+  const payload = (typeof alertOrData === "object" && alertOrData !== null)
+    ? alertOrData
+    : { global_alerte: alertOrData };
+
+  const info = buildAlertBannerContent(payload, Boolean(couveeActive));
+
   banner.className = "alert-banner";
-  if (!couveeActive) {
-    alertIcon.innerText = "✓";
-    alertText.innerText = "SYSTÈME EN VEILLE (HORS COUVÉE)";
-  } else if (alertLevel === 2) {
-    banner.classList.add("danger");
-    alertIcon.innerText = "⚠";
-    alertText.innerText = "ALARME";
-  } else if (alertLevel === 1) {
-    banner.classList.add("warning");
-    alertIcon.innerText = "⚠";
-    alertText.innerText = "ALERTE";
-  } else {
-    alertIcon.innerText = "✓";
-    alertText.innerText = "FONCTIONNEMENT NORMAL";
+  banner.style.color = "";
+  if (info.mode === "danger") banner.classList.add("danger");
+  if (info.mode === "warning") banner.classList.add("warning");
+
+  if (alertIcon) alertIcon.innerText = info.icon;
+  if (alertText) {
+    alertText.style.color = info.color;
+    alertText.innerText = info.text;
   }
+}
+
+function computeGaugeColor({ isStandby, alertLevel, value, target, normalColor }) {
+    if (isStandby) return "#94a3b8";
+
+    const level = Number(alertLevel) || 0;
+    if (level === 0 || !Number.isFinite(target)) {
+        return normalColor;
+    }
+
+    const isBelow = value < target;
+    const isAbove = value > target;
+
+    if (level === 1) {
+        if (isBelow) return "#0284c7"; // Alerte + inférieur à la consigne -> bleu
+        if (isAbove) return "#f97316"; // Alerte + supérieur à la consigne -> orange
+        return normalColor;
+    }
+
+    if (level === 2) {
+        if (isBelow) return "#1e3a8a"; // Alarme + inférieur à la consigne -> bleu foncé
+        if (isAbove) return "#dc2626"; // Alarme + supérieur à la consigne -> rouge
+        return normalColor;
+    }
+
+    return normalColor;
 }
 
 function applyDashboardData(data) {
@@ -1354,46 +1459,45 @@ const humBox  = document.getElementById("hum")?.closest(".gauge-box");
 if (tempBox) tempBox.classList.toggle("standby", isStandby);
 if (humBox)  humBox.classList.toggle("standby", isStandby);
 
-// Température
-const temperature = Number(data.temperature);
-const consigneTemp = Number(data.consigne_temp);
-if (Number.isFinite(temperature)) {
-    document.getElementById("temp").innerText = temperature.toFixed(1);
-    document.getElementById("tempSetpoint").innerText =
-        (Number.isFinite(consigneTemp) ? consigneTemp.toFixed(1) : "--") + " °C";
 
-    let tempColor = "#0d9488";
-    if (isStandby) {
-        tempColor = "#94a3b8";
-    } else if (data.alerte_temp === 2) {
-        tempColor = "#dc2626";
-    } else if (data.alerte_temp === 1) {
-        tempColor = "#f97316";
+
+    // Température
+    const temperature = Number(data.temperature);
+    const consigneTemp = Number(data.consigne_temp);
+    if (Number.isFinite(temperature)) {
+        document.getElementById("temp").innerText = temperature.toFixed(1);
+        document.getElementById("tempSetpoint").innerText =
+            (Number.isFinite(consigneTemp) ? consigneTemp.toFixed(1) : "--") + " °C";
+
+        const tempColor = computeGaugeColor({
+            isStandby,
+            alertLevel: data.alerte_temp,
+            value: temperature,
+            target: consigneTemp,
+            normalColor: "#0d9488"
+        });
+
+        updateGauge("tempArc", temperature, 15, 45, tempColor);
     }
 
-    updateGauge("tempArc", temperature, 20, 45, tempColor);
+    // Humidité
+    const humidite = Number(data.humidite);
+    const consigneHum = Number(data.consigne_hum);
+    if (Number.isFinite(humidite)) {
+        document.getElementById("hum").innerText = humidite.toFixed(0);
+        document.getElementById("humSetpoint").innerText =
+            (Number.isFinite(consigneHum) ? consigneHum.toFixed(0) : "--") + " %";
+
+        const humColor = computeGaugeColor({
+            isStandby,
+            alertLevel: data.alerte_hum,
+            value: humidite,
+            target: consigneHum,
+            normalColor: "#0284c7"
+        });
+
+        updateGauge("humArc", humidite, 0, 100, humColor);
 }
-
-// Humidité
-const humidite = Number(data.humidite);
-const consigneHum = Number(data.consigne_hum);
-if (Number.isFinite(humidite)) {
-    document.getElementById("hum").innerText = humidite.toFixed(0);
-    document.getElementById("humSetpoint").innerText =
-        (Number.isFinite(consigneHum) ? consigneHum.toFixed(0) : "--") + " %";
-
-    let humColor = "#0284c7";
-    if (isStandby) {
-        humColor = "#94a3b8";
-    } else if (data.alerte_hum === 2) {
-        humColor = "#dc2626";
-    } else if (data.alerte_hum === 1) {
-        humColor = "#f97316";
-    }
-
-    updateGauge("humArc", humidite, 0, 100, humColor);
-}
-
   setState("res1", Boolean(data.resistance_1), "EN MARCHE", "ARRÊT");
   setState("res2", Boolean(data.resistance_2), "EN MARCHE", "ARRÊT");
   setState("chauffage", Boolean(data.chauffage_actif), "EN CHAUFFE", "INACTIF");
@@ -1494,7 +1598,8 @@ if (Number.isFinite(humidite)) {
   }
 
   isBroodRunning = Boolean(data.couvee_en_cours);
-  updateAlertBanner(Number(data.global_alerte) || 0, isBroodRunning);
+  lastDashboardSnapshot = Object.assign({}, lastDashboardSnapshot, data);
+  updateAlertBanner(lastDashboardSnapshot, isBroodRunning);
 
   const updateTime = document.getElementById("updateTime");
   if (updateTime) updateTime.innerText = new Date().toLocaleTimeString("fr-FR");
@@ -1661,7 +1766,7 @@ function handleBrokerConnect(event) {
         const isStandby = tempEl?.closest(".gauge-box")?.classList.contains("standby");
         const arcEl = document.getElementById("tempArc");
         const currentColor = isStandby ? "#94a3b8" : (arcEl?.style.stroke || "#0d9488");
-        updateGauge("tempArc", val, 20, 45, currentColor);
+        updateGauge("tempArc", val, 15, 45, currentColor);
         const updateTime = document.getElementById("updateTime");
         if (updateTime) updateTime.innerText = new Date().toLocaleTimeString("fr-FR");
       }
@@ -1680,7 +1785,8 @@ function handleBrokerConnect(event) {
     } else if (topic === `${activePrefix}/alarmes/niveau`) {
       const level = parseInt(rawStr, 10);
       if (Number.isFinite(level)) {
-        updateAlertBanner(level, isBroodRunning);
+        lastDashboardSnapshot = Object.assign({}, lastDashboardSnapshot, { global_alerte: level });
+        updateAlertBanner(lastDashboardSnapshot, isBroodRunning);
         const updateTime = document.getElementById("updateTime");
         if (updateTime) updateTime.innerText = new Date().toLocaleTimeString("fr-FR");
       }
@@ -1732,6 +1838,7 @@ function logoutPortal() {
   lastFinishedProfile = "";
   cachedProfiles = [];
   lastSelectedProfile = "";
+  lastDashboardSnapshot = {};
 
   document.getElementById("loginError").innerText = "";
   document.getElementById("headerPrefixBadge").innerText = "";
